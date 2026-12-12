@@ -453,6 +453,9 @@ def send_welcome(uid):
     if not CHANNEL_LINK:
         btns = btns[:1]
     markup = {"inline_keyboard": btns}
+    h = hashlib.md5(open(WELCOME_IMG, "rb").read()).hexdigest() if os.path.exists(WELCOME_IMG) else ""
+    if S.get("welcome_h") != h:
+        S["welcome_id"], S["welcome_h"] = None, h
     fid = S.get("welcome_id")
     sent = None
     try:
