@@ -274,6 +274,9 @@ def publish(uid):
     r = api("sendMessage", chat_id=CHANNEL, text=post_text(ad), parse_mode="HTML", disable_web_page_preview=True, reply_markup=markup)
     if r:
         ad["post"] = r["message_id"]
+    else:
+        if S.get("admin"):
+            api("sendMessage", chat_id=int(S["admin"]), text="⚠️ Kanalga post chiqmadi / Пост не вышел в канал. Botni kanalga administrator qiling (post yozish huquqi bilan).")
     S["ads"][str(aid)] = ad
     u["ad"] = aid
     u["step"], u["draft"] = None, {}
