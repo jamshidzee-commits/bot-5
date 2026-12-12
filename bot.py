@@ -626,7 +626,8 @@ def post_welcome(uid):
            "📝 Подайте анкету — она появится в этом канале\n"
            "💬 Общение анонимно через бота\n\n"
            "👇 Anketa berish / Подать анкету")
-    markup = {"inline_keyboard": [[{"text": "📝 Anketa berish / Подать анкету", "url": f"https://t.me/{me}?start=new"}]]}
+    markup = {"inline_keyboard": [[{"text": "📝 Anketa berish / Подать анкету", "url": f"https://t.me/{me}?start=new"}],
+                                  [{"text": "📢 Obuna bo'lish / Подписаться", "url": CHANNEL_LINK or "https://t.me/tanishuv_chennel"}]]}
     r = None
     if os.path.exists(WELCOME_IMG):
         try:
