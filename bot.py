@@ -16,7 +16,7 @@ RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 55 * 60)
 STATE = os.environ.get("STATE_FILE") or "state.json"
 TG = f"https://api.telegram.org/bot{TOKEN}/"
 FERNET = Fernet(base64.urlsafe_b64encode(hashlib.sha256(("tanishuv:" + TOKEN).encode()).digest()))
-CELL = 0.03          # ~3.3 km: aniq joy hech qachon saqlanmaydi
+CELL = float(os.environ.get("CELL_DEG") or 0.03)          # ~3.3 km: aniq joy hech qachon saqlanmaydi
 HOURLY_LIMIT = 40    # bir soatda ko'pi bilan shuncha xabar
 
 T = {
@@ -202,6 +202,9 @@ def gender_word(ad, lang):
 
 def label(ad, lang):
     return f"{gender_word(ad, lang)}, {ad['age']} · {ad['city']}"
+
+
+ACC_M = min(1500, int(CELL * 111000 / 2))   # circle radius on the map (m)
 
 
 def dist_km(a, b):
@@ -408,7 +411,7 @@ def show_map(cq, aid):
     mine = S["ads"].get(str(u.get("ad"))) if u.get("ad") is not None else None
     my = (mine or {}).get("coarse")
     lat, lng = ad["coarse"]
-    r = api("sendLocation", chat_id=uid, latitude=lat, longitude=lng, horizontal_accuracy=1500)
+    r = api("sendLocation", chat_id=uid, latitude=lat, longitude=lng, horizontal_accuracy=ACC_M)
     if not r:
         return api("answerCallbackQuery", callback_query_id=cq["id"], show_alert=True,
                    text="Avval botni oching va /start bosing. / Сначала откройте бота и нажмите /start.")
@@ -423,8 +426,9 @@ def show_map(cq, aid):
             d = f"≈ {n} км от вас" if ru else f"sizdan ≈ {n} km"
     else:
         d = "Чтобы увидеть расстояние до вас, отправьте свою анкету с геолокацией." if ru else "Sizdan masofani ko'rish uchun anketangizni joylashuv bilan yuboring."
-    note = ("⭕ Круг на карте — примерная зона (радиус ~1,5 км). Точное место неизвестно никому.\n" if ru else
-            "⭕ Xaritadagi doira — taxminiy hudud (~1,5 km). Aniq joy hech kimga ma'lum emas.\n")
+    R = f"{ACC_M / 1000:g} km".replace("km", "км" if ru else "km")
+    note = ("⭕ Круг на карте — примерная зона (радиус ~" + R + "). Точное место неизвестно никому.\n" if ru else
+            "⭕ Xaritadagi doira — taxminiy hudud (~" + R + "). Aniq joy hech kimga ma'lum emas.\n")
     api("sendMessage", chat_id=uid, text=note + d)
 
 
