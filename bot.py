@@ -22,7 +22,7 @@ HOURLY_LIMIT = 40    # bir soatda ko'pi bilan shuncha xabar
 T = {
     "uz": {
         "lang_prompt": "Tilni tanlang / Выберите язык",
-        "welcome": "Assalomu alaykum! 👋\nBu yerda anonim tanishishingiz mumkin. Ismingiz va akkauntingiz hech kimga ko'rsatilmaydi.",
+        "welcome": "Assalomu alaykum! 👋\nBu yerda anonim tanishishingiz mumkin. Ismingiz va akkauntingiz hech kimga ko'rsatilmaydi.\n\n📢 Yangi anketalarni ko'rish uchun kanalga obuna bo'ling:\nhttps://t.me/tanishuv_chennel",
         "btn_new": "📝 Anketa berish", "btn_my": "📋 Mening anketam", "btn_lang": "🌐 Til / Язык", "btn_cancel": "❌ Bekor qilish",
         "ask_gender": "Jinsingiz?", "g_m": "👨 Erkak", "g_f": "👩 Ayol",
         "ask_age": "Yoshingiz? (faqat 18 va undan katta, raqam bilan)",
@@ -53,7 +53,7 @@ T = {
     },
     "ru": {
         "lang_prompt": "Tilni tanlang / Выберите язык",
-        "welcome": "Здравствуйте! 👋\nЗдесь можно знакомиться анонимно. Ваше имя и аккаунт никому не показываются.",
+        "welcome": "Здравствуйте! 👋\nЗдесь можно знакомиться анонимно. Ваше имя и аккаунт никому не показываются.\n\n📢 Подпишитесь на канал, чтобы видеть новые анкеты:\nhttps://t.me/tanishuv_chennel",
         "btn_new": "📝 Подать анкету", "btn_my": "📋 Моя анкета", "btn_lang": "🌐 Til / Язык", "btn_cancel": "❌ Отмена",
         "ask_gender": "Ваш пол?", "g_m": "👨 Мужчина", "g_f": "👩 Женщина",
         "ask_age": "Ваш возраст? (только 18+, цифрами)",
