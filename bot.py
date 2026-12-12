@@ -3,7 +3,7 @@
 - Foydalanuvchi botda anketa to'ldiradi (jins, yosh, shahar, nima izlayapti, qiziqishlar).
 - Anketa kanalga DARHOL chiqadi: ism, familiya va akkaunt ko'rsatilmaydi.
 - "Yozish" tugmasi botga olib boradi: ikkala tomon ham anonim yozishadi (matn, rasm, video).
-- Bloklash va shikoyat tugmalari bor. Joylashuv ixtiyoriy va faqat taxminan (~3 km katak).
+- Bloklash va shikoyat tugmalari bor. Joylashuv ixtiyoriy va faqat taxminan (~2 km katak).
 - Butun holat (state.json) bot tokenidan olingan kalit bilan SHIFRLANGAN holda saqlanadi.
 """
 import os, re, json, time, html, base64, hashlib, math, requests
@@ -16,7 +16,7 @@ RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 55 * 60)
 STATE = os.environ.get("STATE_FILE") or "state.json"
 TG = f"https://api.telegram.org/bot{TOKEN}/"
 FERNET = Fernet(base64.urlsafe_b64encode(hashlib.sha256(("tanishuv:" + TOKEN).encode()).digest()))
-CELL = float(os.environ.get("CELL_DEG") or 0.03)          # ~3.3 km: aniq joy hech qachon saqlanmaydi
+CELL = float(os.environ.get("CELL_DEG") or 0.018)          # ~3.3 km: aniq joy hech qachon saqlanmaydi
 HOURLY_LIMIT = 40    # bir soatda ko'pi bilan shuncha xabar
 
 T = {
@@ -33,7 +33,7 @@ T = {
         "ask_interests": "Qiziqishlaringiz? (masalan: futbol, sayohat). O'tkazib yuborish uchun «-» yozing.",
         "ask_about": "O'zingiz haqingizda 1-2 gap yozing.\n⚠️ Ism, familiya, telefon, havola va @akkaunt yozmang!",
         "bad_text": "Ism, telefon, havola yoki @akkaunt yozish mumkin emas. Iltimos, ularsiz yozing.",
-        "ask_loc": "📍 Yaqin odamlarni ko'rsatish uchun joylashuvingizni yuborishingiz mumkin.\nAniq joyingiz hech kimga ko'rsatilmaydi, faqat taxminan (3 km atrofida). Ixtiyoriy.",
+        "ask_loc": "📍 Yaqin odamlarni ko'rsatish uchun joylashuvingizni yuborishingiz mumkin.\nAniq joyingiz hech kimga ko'rsatilmaydi, faqat taxminan (1 km atrofida). Ixtiyoriy.",
         "btn_loc": "📍 Joylashuvni yuborish", "btn_skip": "⏭ O'tkazib yuborish",
         "published": "✅ Anketangiz kanalga chiqdi!\nKimdir yozsa, xabar shu bot orqali keladi. Ismingiz hech kimga ko'rinmaydi.",
         "my_none": "Sizda hali anketa yo'q.", "btn_del": "🗑 O'chirish", "btn_redo": "✏️ Qayta to'ldirish", "deleted": "🗑 Anketa o'chirildi.",
@@ -46,7 +46,7 @@ T = {
         "b_reply": "↩️ Javob", "b_block": "🚫 Bloklash", "b_report": "⚠️ Shikoyat",
         "blocked_ok": "🚫 Bloklandi. U sizga boshqa yoza olmaydi.", "reported_ok": "⚠️ Shikoyat yuborildi, rahmat. Suhbat bloklandi.",
         "reply_ready": "✍️ Javobingizni yozing.", "menu": "Asosiy menyu 👇",
-        "prox_near": "📍 Yaqin (3 km atrofida)\n", "prox_city": "📍 Bir shaharda\n", "prox_far": "📍 Uzoqda\n",
+        "prox_near": "📍 Yaqin (1 km atrofida)\n", "prox_city": "📍 Bir shaharda\n", "prox_far": "📍 Uzoqda\n",
         "unsupported": "Faqat matn, rasm, video va ovozli xabar yuborish mumkin.",
         "post_btn": "💬 Yozish / Написать", "yo": "yosh",
         "m": "Erkak", "f": "Ayol",
@@ -64,7 +64,7 @@ T = {
         "ask_interests": "Ваши интересы? (например: футбол, путешествия). Чтобы пропустить, напишите «-».",
         "ask_about": "Напишите 1-2 предложения о себе.\n⚠️ Не пишите имя, фамилию, телефон, ссылки и @аккаунт!",
         "bad_text": "Нельзя писать имя, телефон, ссылку или @аккаунт. Напишите без них, пожалуйста.",
-        "ask_loc": "📍 Чтобы показывать, кто рядом, можно отправить геолокацию.\nТочное место никому не показывается, только примерно (в районе 3 км). Необязательно.",
+        "ask_loc": "📍 Чтобы показывать, кто рядом, можно отправить геолокацию.\nТочное место никому не показывается, только примерно (в районе 1 км). Необязательно.",
         "btn_loc": "📍 Отправить геолокацию", "btn_skip": "⏭ Пропустить",
         "published": "✅ Ваша анкета появилась в канале!\nЕсли кто-то напишет, сообщение придёт сюда, в бот. Ваше имя никто не увидит.",
         "my_none": "У вас пока нет анкеты.", "btn_del": "🗑 Удалить", "btn_redo": "✏️ Заполнить заново", "deleted": "🗑 Анкета удалена.",
@@ -77,7 +77,7 @@ T = {
         "b_reply": "↩️ Ответить", "b_block": "🚫 Заблокировать", "b_report": "⚠️ Пожаловаться",
         "blocked_ok": "🚫 Заблокирован. Он больше не сможет вам писать.", "reported_ok": "⚠️ Жалоба отправлена, спасибо. Чат заблокирован.",
         "reply_ready": "✍️ Напишите ответ.", "menu": "Главное меню 👇",
-        "prox_near": "📍 Рядом (в пределах 3 км)\n", "prox_city": "📍 В одном городе\n", "prox_far": "📍 Далеко\n",
+        "prox_near": "📍 Рядом (в пределах 1 км)\n", "prox_city": "📍 В одном городе\n", "prox_far": "📍 Далеко\n",
         "unsupported": "Можно отправлять только текст, фото, видео и голосовые.",
         "post_btn": "💬 Yozish / Написать", "yo": "лет",
         "m": "Мужчина", "f": "Женщина",
@@ -221,13 +221,13 @@ def prox_text(uid, c1, c2):
     if not c1 or not c2:
         return ""
     km = dist_km(c1, c2)
-    return tr(uid, "prox_near") if km <= 3.5 else tr(uid, "prox_city") if km <= 30 else tr(uid, "prox_far")
+    return tr(uid, "prox_near") if km <= 2.5 else tr(uid, "prox_city") if km <= 30 else tr(uid, "prox_far")
 
 
 def post_text(ad):
     look = LOOK[ad["looking"]][1]
     g = "Erkak / Мужчина" if ad["gender"] == "m" else "Ayol / Женщина"
-    lines = [f"{'👨' if ad['gender'] == 'm' else '👩'} <b>{g}, {ad['age']}</b>", f"📍 {e(ad['city'])}" + (" · 📡 ≈3 km" if ad.get("coarse") else ""), f"🔎 {look}"]
+    lines = [f"{'👨' if ad['gender'] == 'm' else '👩'} <b>{g}, {ad['age']}</b>", f"📍 {e(ad['city'])}" + (" · 📡 ≈1 km" if ad.get("coarse") else ""), f"🔎 {look}"]
     if ad.get("interests"):
         lines.append(f"🎯 {e(ad['interests'])}")
     if ad.get("about"):
@@ -418,8 +418,8 @@ def show_map(cq, aid):
     api("answerCallbackQuery", callback_query_id=cq["id"], text="🗺 ✔")
     if my:
         km = dist_km(my, ad["coarse"])
-        if km <= 3.5:
-            d = "рядом (до 3 км)" if ru else "yaqin (3 km ichida)"
+        if km <= 2.5:
+            d = "рядом (до 1 км)" if ru else "yaqin (1 km ichida)"
         else:
             step = 5 if km < 100 else 10
             n = int(round(km / step) * step)
