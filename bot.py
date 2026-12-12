@@ -425,6 +425,53 @@ def other(conv, uid):
     return conv["b"] if conv["a"] == str(uid) else conv["a"]
 
 
+WELCOME_IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "welcome.jpg")
+
+
+def send_welcome(uid):
+    ru = (user(uid).get("lang") == "ru")
+    if ru:
+        cap = ("💞 <b>TANISHUV — анонимные знакомства</b>\n\n"
+               "🔒 Имя и аккаунт никому не показываются\n"
+               "📝 Подайте анкету — она появится в канале\n"
+               "💬 Общение анонимно через бота: фото, видео, блокировка\n"
+               "📍 Геолокация по желанию, только примерно (до 1 км)\n\n"
+               "👇 Нажмите кнопку, чтобы начать")
+        btns = [[{"text": "📝 Подать анкету", "callback_data": "redo"}],
+                [{"text": "📢 Наш канал", "url": CHANNEL_LINK}]]
+        menu_txt = "👇 Меню"
+    else:
+        cap = ("💞 <b>TANISHUV — anonim tanishuv</b>\n\n"
+               "🔒 Ism va akkaunt hech kimga ko'rsatilmaydi\n"
+               "📝 Anketa bering — u kanalda chiqadi\n"
+               "💬 Bot orqali anonim yozishma: foto, video, bloklash\n"
+               "📍 Joylashuv ixtiyoriy, faqat taxminan (1 km gacha)\n\n"
+               "👇 Boshlash uchun tugmani bosing")
+        btns = [[{"text": "📝 Anketa berish", "callback_data": "redo"}],
+                [{"text": "📢 Kanalimiz", "url": CHANNEL_LINK}]]
+        menu_txt = "👇 Menyu"
+    if not CHANNEL_LINK:
+        btns = btns[:1]
+    markup = {"inline_keyboard": btns}
+    fid = S.get("welcome_id")
+    sent = None
+    try:
+        if fid:
+            sent = api("sendPhoto", chat_id=int(uid), photo=fid, caption=cap, parse_mode="HTML", reply_markup=markup)
+        if not sent and os.path.exists(WELCOME_IMG):
+            with open(WELCOME_IMG, "rb") as f:
+                d = requests.post(TG + "sendPhoto", data={"chat_id": str(uid), "caption": cap, "parse_mode": "HTML",
+                                  "reply_markup": json.dumps(markup)}, files={"photo": f}, timeout=90).json()
+            if d.get("ok"):
+                sent = d["result"]
+                S["welcome_id"] = sent["photo"][-1]["file_id"]
+    except Exception as ex:
+        print("welcome rasm xato", ex)
+    if not sent:
+        api("sendMessage", chat_id=int(uid), text=cap, parse_mode="HTML", reply_markup=markup)
+    api("sendMessage", chat_id=int(uid), text=menu_txt, reply_markup=menu_kb(uid))
+
+
 def send_map(uid, aid):
     """Send the ad card + approximate area + distance to uid. Returns False if the bot cannot message uid."""
     ad = S["ads"].get(str(aid))
@@ -481,7 +528,7 @@ def on_callback(cq):
     if data.startswith("lang:"):
         u["lang"] = data[5:]
         pend, u["pending"] = u.get("pending"), None
-        api("sendMessage", chat_id=uid, text=tr(uid, "welcome"), reply_markup=menu_kb(uid))
+        send_welcome(uid)
         if pend and str(pend).startswith("m"):
             send_map(uid, str(pend)[1:])
         elif pend:
@@ -596,7 +643,7 @@ def on_message(m):
             return lang_prompt(uid)
         if want_map and aid:
             return send_map(uid, aid)
-        say(uid, "welcome", kb=menu_kb(uid))
+        send_welcome(uid)
         return start_chat(uid, aid) if aid else None
     if is_admin(uid):
         if text == "/welcome":
