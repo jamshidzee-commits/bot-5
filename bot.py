@@ -224,7 +224,7 @@ def prox_text(uid, c1, c2):
 def post_text(ad):
     look = LOOK[ad["looking"]][1]
     g = "Erkak / Мужчина" if ad["gender"] == "m" else "Ayol / Женщина"
-    lines = [f"{'👨' if ad['gender'] == 'm' else '👩'} <b>{g}, {ad['age']}</b>", f"📍 {e(ad['city'])}", f"🔎 {look}"]
+    lines = [f"{'👨' if ad['gender'] == 'm' else '👩'} <b>{g}, {ad['age']}</b>", f"📍 {e(ad['city'])}" + (" · 📡 ≈3 km" if ad.get("coarse") else ""), f"🔎 {look}"]
     if ad.get("interests"):
         lines.append(f"🎯 {e(ad['interests'])}")
     if ad.get("about"):
