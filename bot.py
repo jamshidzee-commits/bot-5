@@ -617,13 +617,32 @@ def lang_prompt(uid):
 
 def post_welcome(uid):
     me = bot_name()
-    text = ("👇 <b>Anketa berish uchun shu yerni bosing / Подать анкету — нажмите кнопку</b>\n\n"
-            "💞 <b>TANISHUV</b> — anonim tanishuv kanali.\n"
-            "Ism va akkaunt ko'rsatilmaydi, yozishmalar bot orqali, anonim.\n\n"
-            "💞 <b>TANISHUV</b> — канал анонимных знакомств. Имя и аккаунт не показываются, общение анонимно через бота.")
-    markup = {"inline_keyboard": [[{"text": "📝 Anketa berish / Подать анкету", "url": f"https://t.me/{me}"}]]}
-    r = api("sendMessage", chat_id=CHANNEL, text=text, parse_mode="HTML", reply_markup=markup)
+    cap = ("💞 <b>TANISHUV — anonim tanishuv kanali</b>\n"
+           "🔒 Ism va akkaunt ko'rsatilmaydi\n"
+           "📝 Anketa bering — u shu kanalda chiqadi\n"
+           "💬 Yozishmalar bot orqali, to'liq anonim\n\n"
+           "💞 <b>TANISHUV — канал анонимных знакомств</b>\n"
+           "🔒 Имя и аккаунт не показываются\n"
+           "📝 Подайте анкету — она появится в этом канале\n"
+           "💬 Общение анонимно через бота\n\n"
+           "👇 Anketa berish / Подать анкету")
+    markup = {"inline_keyboard": [[{"text": "📝 Anketa berish / Подать анкету", "url": f"https://t.me/{me}?start=new"}]]}
+    r = None
+    if os.path.exists(WELCOME_IMG):
+        try:
+            with open(WELCOME_IMG, "rb") as f:
+                d = requests.post(TG + "sendPhoto", data={"chat_id": CHANNEL, "caption": cap, "parse_mode": "HTML",
+                                  "reply_markup": json.dumps(markup)}, files={"photo": f}, timeout=90).json()
+            r = d.get("result") if d.get("ok") else None
+        except Exception as ex:
+            print("kanal rasm xato", ex)
+    if not r:
+        r = api("sendMessage", chat_id=CHANNEL, text=cap, parse_mode="HTML", reply_markup=markup)
     if r:
+        old = S.get("welcome_post")
+        if old:
+            api("deleteMessage", chat_id=CHANNEL, message_id=old)
+        S["welcome_post"] = r["message_id"]
         api("pinChatMessage", chat_id=CHANNEL, message_id=r["message_id"], disable_notification=True)
         api("sendMessage", chat_id=int(uid), text="✅ Welcome post pinned in the channel.")
     else:
