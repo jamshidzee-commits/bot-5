@@ -35,6 +35,9 @@ T = {
         "bad_text": "Ism, telefon, havola yoki @akkaunt yozish mumkin emas. Iltimos, ularsiz yozing.",
         "ask_loc": "📍 Yaqin odamlarni ko'rsatish uchun joylashuvingizni yuborishingiz mumkin.\nAniq joyingiz hech kimga ko'rsatilmaydi, faqat taxminan (1 km atrofida). Ixtiyoriy.",
         "btn_loc": "📍 Joylashuvni yuborish", "btn_skip": "⏭ O'tkazib yuborish",
+        "pending": "⏳ Anketangiz tekshiruvga yuborildi. Tasdiqlangach kanalga chiqadi va sizga xabar beramiz.",
+        "approved": "✅ Anketangiz tasdiqlandi va kanalga chiqdi! Kimdir yozsa, xabar shu bot orqali keladi.",
+        "rejected": "❌ Afsuski, anketangiz tasdiqlanmadi. Qoidalarga mos ravishda qayta to'ldirib yuboring.",
         "published": "✅ Anketangiz kanalga chiqdi!\nKimdir yozsa, xabar shu bot orqali keladi. Ismingiz hech kimga ko'rinmaydi.",
         "my_none": "Sizda hali anketa yo'q.", "btn_del": "🗑 O'chirish", "btn_redo": "✏️ Qayta to'ldirish", "deleted": "🗑 Anketa o'chirildi.",
         "write_hint": "✍️ Xabaringizni yozing (matn, rasm yoki video). Ism va telefon raqamingizni yozmang.\nSiz ham, u ham anonim qolasiz.",
@@ -66,6 +69,9 @@ T = {
         "bad_text": "Нельзя писать имя, телефон, ссылку или @аккаунт. Напишите без них, пожалуйста.",
         "ask_loc": "📍 Чтобы показывать, кто рядом, можно отправить геолокацию.\nТочное место никому не показывается, только примерно (в районе 1 км). Необязательно.",
         "btn_loc": "📍 Отправить геолокацию", "btn_skip": "⏭ Пропустить",
+        "pending": "⏳ Анкета отправлена на проверку. После одобрения она появится в канале, мы сообщим.",
+        "approved": "✅ Ваша анкета одобрена и появилась в канале! Если кто-то напишет, сообщение придёт сюда.",
+        "rejected": "❌ К сожалению, анкета не прошла проверку. Заполните её заново с соблюдением правил.",
         "published": "✅ Ваша анкета появилась в канале!\nЕсли кто-то напишет, сообщение придёт сюда, в бот. Ваше имя никто не увидит.",
         "my_none": "У вас пока нет анкеты.", "btn_del": "🗑 Удалить", "btn_redo": "✏️ Заполнить заново", "deleted": "🗑 Анкета удалена.",
         "write_hint": "✍️ Напишите сообщение (текст, фото или видео). Не пишите имя и телефон.\nВы оба остаётесь анонимными.",
@@ -265,6 +271,25 @@ def go_menu(uid, text_key="menu"):
     say(uid, text_key, kb=menu_kb(uid))
 
 
+def post_ad(aid):
+    """Publish ad `aid` to the channel. Returns True on success."""
+    ad = S["ads"].get(str(aid))
+    if not ad:
+        return False
+    rows = [[{"text": T["uz"]["post_btn"], "url": f"https://t.me/{bot_name()}?start=w{aid}"}]]
+    if ad.get("coarse"):
+        rows.append([{"text": "🗺 Xaritada / На карте", "url": f"https://t.me/{bot_name()}?start=m{aid}"}])
+    r = api("sendMessage", chat_id=CHANNEL, text=post_text(ad), parse_mode="HTML", disable_web_page_preview=True,
+            reply_markup={"inline_keyboard": rows})
+    if r:
+        ad["post"] = r["message_id"]
+        ad["status"] = "live"
+        return True
+    if S.get("admin"):
+        api("sendMessage", chat_id=int(S["admin"]), text="⚠️ Kanalga post chiqmadi / Пост не вышел в канал. Botni kanalga administrator qiling (post yozish huquqi bilan).")
+    return False
+
+
 def publish(uid):
     u = user(uid)
     d = u["draft"]
@@ -273,19 +298,18 @@ def publish(uid):
     S["next_ad"] += 1
     ad = {"uid": str(uid), "gender": d["gender"], "age": d["age"], "city": d["city"], "looking": d["looking"],
           "interests": d.get("interests", ""), "about": d.get("about", ""), "coarse": d.get("coarse"), "post": None, "ts": int(time.time())}
-    rows = [[{"text": T["uz"]["post_btn"], "url": f"https://t.me/{bot_name()}?start=w{aid}"}]]
-    if ad.get("coarse"):
-        rows.append([{"text": "🗺 Xaritada / На карте", "url": f"https://t.me/{bot_name()}?start=m{aid}"}])
-    markup = {"inline_keyboard": rows}
-    r = api("sendMessage", chat_id=CHANNEL, text=post_text(ad), parse_mode="HTML", disable_web_page_preview=True, reply_markup=markup)
-    if r:
-        ad["post"] = r["message_id"]
-    else:
-        if S.get("admin"):
-            api("sendMessage", chat_id=int(S["admin"]), text="⚠️ Kanalga post chiqmadi / Пост не вышел в канал. Botni kanalga administrator qiling (post yozish huquqi bilan).")
     S["ads"][str(aid)] = ad
     u["ad"] = aid
     u["step"], u["draft"] = None, {}
+    if S.get("admin") and not is_admin(uid):
+        # moderation: the admin approves every ad before it goes to the channel
+        ad["status"] = "pending"
+        say(uid, "pending", kb=menu_kb(uid))
+        api("sendMessage", chat_id=int(S["admin"]), text=f"🆕 Yangi anketa / Новая анкета #{aid}\n\n" + re.sub(r"<[^>]+>", "", post_text(ad)),
+            reply_markup={"inline_keyboard": [[{"text": "✅ Tasdiqlash / Одобрить", "callback_data": f"ok:{aid}"},
+                                                {"text": "❌ Rad etish / Отклонить", "callback_data": f"no:{aid}"}]]})
+        return
+    post_ad(aid)
     say(uid, "published", kb=menu_kb(uid))
 
 
@@ -346,7 +370,7 @@ def on_step(uid, m):
 def start_chat(uid, aid):
     ad = S["ads"].get(str(aid))
     u = user(uid)
-    if not ad:
+    if not ad or ad.get("status") == "pending":
         return say(uid, "not_found", kb=menu_kb(uid))
     if ad["uid"] == str(uid):
         return say(uid, "own_ad", kb=menu_kb(uid))
@@ -406,7 +430,7 @@ def send_map(uid, aid):
     ad = S["ads"].get(str(aid))
     u = user(uid)
     ru = u.get("lang") == "ru"
-    if not ad or not ad.get("coarse"):
+    if not ad or not ad.get("coarse") or ad.get("status") == "pending":
         return None
     mine = S["ads"].get(str(u.get("ad"))) if u.get("ad") is not None else None
     my = (mine or {}).get("coarse")
@@ -462,6 +486,27 @@ def on_callback(cq):
             send_map(uid, str(pend)[1:])
         elif pend:
             start_chat(uid, pend)
+        return
+    if data[:3] in ("ok:", "no:") and is_admin(uid):
+        aid = data[3:]
+        ad = S["ads"].get(aid)
+        mid = cq.get("message", {}).get("message_id")
+        if not ad or ad.get("status") != "pending":
+            return api("sendMessage", chat_id=uid, text=f"#{aid}: allaqachon ko'rib chiqilgan / уже обработана.")
+        if data[:3] == "ok:":
+            if post_ad(aid):
+                api("sendMessage", chat_id=int(ad["uid"]), text=tr(ad["uid"], "approved"))
+                suffix = "✅ Tasdiqlandi / Одобрено"
+            else:
+                return
+        else:
+            delete_ad(ad["uid"])
+            api("sendMessage", chat_id=int(ad["uid"]), text=tr(ad["uid"], "rejected"), reply_markup=menu_kb(ad["uid"]))
+            suffix = "❌ Rad etildi / Отклонено"
+        if mid:
+            api("editMessageReplyMarkup", chat_id=uid, message_id=mid, reply_markup={"inline_keyboard": [[{"text": suffix, "callback_data": "noop"}]]})
+        return
+    if data == "noop":
         return
     if data.startswith("wr:"):
         return start_chat(uid, data[3:])
