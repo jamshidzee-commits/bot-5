@@ -275,7 +275,7 @@ def publish(uid):
           "interests": d.get("interests", ""), "about": d.get("about", ""), "coarse": d.get("coarse"), "post": None, "ts": int(time.time())}
     rows = [[{"text": T["uz"]["post_btn"], "url": f"https://t.me/{bot_name()}?start=w{aid}"}]]
     if ad.get("coarse"):
-        rows.append([{"text": "🗺 Xaritada / На карте", "callback_data": f"map:{aid}"}])
+        rows.append([{"text": "🗺 Xaritada / На карте", "url": f"https://t.me/{bot_name()}?start=m{aid}"}])
     markup = {"inline_keyboard": rows}
     r = api("sendMessage", chat_id=CHANNEL, text=post_text(ad), parse_mode="HTML", disable_web_page_preview=True, reply_markup=markup)
     if r:
@@ -401,35 +401,50 @@ def other(conv, uid):
     return conv["b"] if conv["a"] == str(uid) else conv["a"]
 
 
-def show_map(cq, aid):
-    uid = cq["from"]["id"]
-    ad = S["ads"].get(aid)
-    if not ad or not ad.get("coarse") or str(uid) in S["banned"]:
-        return api("answerCallbackQuery", callback_query_id=cq["id"], text="—")
+def send_map(uid, aid):
+    """Send the ad card + approximate area + distance to uid. Returns False if the bot cannot message uid."""
+    ad = S["ads"].get(str(aid))
     u = user(uid)
     ru = u.get("lang") == "ru"
+    if not ad or not ad.get("coarse"):
+        return None
     mine = S["ads"].get(str(u.get("ad"))) if u.get("ad") is not None else None
     my = (mine or {}).get("coarse")
+    card = api("sendMessage", chat_id=uid, text=("🗺 <b>Где эта анкета</b>\n\n" if ru else "🗺 <b>Bu anketa qayerda</b>\n\n") + post_text(ad),
+               parse_mode="HTML", disable_web_page_preview=True,
+               reply_markup={"inline_keyboard": [[{"text": T["ru" if ru else "uz"]["post_btn"], "callback_data": f"wr:{aid}"}]]})
+    if not card:
+        return False
     lat, lng = ad["coarse"]
-    r = api("sendLocation", chat_id=uid, latitude=lat, longitude=lng, horizontal_accuracy=ACC_M)
-    if not r:
-        return api("answerCallbackQuery", callback_query_id=cq["id"], show_alert=True,
-                   text="Avval botni oching va /start bosing. / Сначала откройте бота и нажмите /start.")
-    api("answerCallbackQuery", callback_query_id=cq["id"], text="🗺 ✔")
-    if my:
+    api("sendLocation", chat_id=uid, latitude=lat, longitude=lng, horizontal_accuracy=ACC_M, reply_to_message_id=card["message_id"])
+    if ad["uid"] == str(uid):
+        d = "Это ваша анкета." if ru else "Bu sizning anketangiz."
+    elif my:
         km = dist_km(my, ad["coarse"])
         if km <= 2.5:
-            d = "рядом (до 1 км)" if ru else "yaqin (1 km ichida)"
+            d = "📍 Рядом с вами (до 1 км)" if ru else "📍 Sizga yaqin (1 km ichida)"
         else:
             step = 5 if km < 100 else 10
             n = int(round(km / step) * step)
-            d = f"≈ {n} км от вас" if ru else f"sizdan ≈ {n} km"
+            d = f"📍 Примерно {n} км от вас" if ru else f"📍 Sizdan taxminan {n} km"
     else:
-        d = "Чтобы увидеть расстояние до вас, отправьте свою анкету с геолокацией." if ru else "Sizdan masofani ko'rish uchun anketangizni joylashuv bilan yuboring."
-    R = f"{ACC_M / 1000:g} km".replace("km", "км" if ru else "km")
-    note = ("⭕ Круг на карте — примерная зона (радиус ~" + R + "). Точное место неизвестно никому.\n" if ru else
-            "⭕ Xaritadagi doira — taxminiy hudud (~" + R + "). Aniq joy hech kimga ma'lum emas.\n")
+        d = "Чтобы увидеть расстояние до вас, подайте анкету с геолокацией." if ru else "Sizdan masofani ko'rish uchun anketani joylashuv bilan yuboring."
+    R = f"{round(ACC_M / 1000, 1):g}"
+    note = (f"⭕ Это примерная зона (~{R} км вокруг точки). Точное место неизвестно никому.\n" if ru else
+            f"⭕ Bu taxminiy hudud (nuqta atrofida ~{R} km). Aniq joy hech kimga ma'lum emas.\n")
     api("sendMessage", chat_id=uid, text=note + d)
+    return True
+
+
+def show_map(cq, aid):
+    uid = cq["from"]["id"]
+    if str(uid) in S["banned"]:
+        return api("answerCallbackQuery", callback_query_id=cq["id"], text="—")
+    r = send_map(uid, aid)
+    if r is False:
+        return api("answerCallbackQuery", callback_query_id=cq["id"], show_alert=True,
+                   text="Avval botni oching va /start bosing. / Сначала откройте бота и нажмите /start.")
+    api("answerCallbackQuery", callback_query_id=cq["id"], text="🗺 ✔" if r else "—")
 
 
 def on_callback(cq):
@@ -443,9 +458,13 @@ def on_callback(cq):
         u["lang"] = data[5:]
         pend, u["pending"] = u.get("pending"), None
         api("sendMessage", chat_id=uid, text=tr(uid, "welcome"), reply_markup=menu_kb(uid))
-        if pend:
+        if pend and str(pend).startswith("m"):
+            send_map(uid, str(pend)[1:])
+        elif pend:
             start_chat(uid, pend)
         return
+    if data.startswith("wr:"):
+        return start_chat(uid, data[3:])
     if data == "del":
         delete_ad(uid)
         return say(uid, "deleted", kb=menu_kb(uid))
@@ -525,10 +544,13 @@ def on_message(m):
     if text.startswith("/start"):
         payload = text[6:].strip()
         u["step"], u["conv"] = None, None
-        aid = payload[1:] if payload.startswith("w") and payload[1:].isdigit() else None
+        aid = payload[1:] if payload[:1] in ("w", "m") and payload[1:].isdigit() else None
+        want_map = payload.startswith("m")
         if not u.get("lang"):
-            u["pending"] = aid
+            u["pending"] = ("m" if want_map else "") + aid if aid else None
             return lang_prompt(uid)
+        if want_map and aid:
+            return send_map(uid, aid)
         say(uid, "welcome", kb=menu_kb(uid))
         return start_chat(uid, aid) if aid else None
     if is_admin(uid):
