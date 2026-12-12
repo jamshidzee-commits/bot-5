@@ -270,7 +270,10 @@ def publish(uid):
     S["next_ad"] += 1
     ad = {"uid": str(uid), "gender": d["gender"], "age": d["age"], "city": d["city"], "looking": d["looking"],
           "interests": d.get("interests", ""), "about": d.get("about", ""), "coarse": d.get("coarse"), "post": None, "ts": int(time.time())}
-    markup = {"inline_keyboard": [[{"text": T["uz"]["post_btn"], "url": f"https://t.me/{bot_name()}?start=w{aid}"}]]}
+    rows = [[{"text": T["uz"]["post_btn"], "url": f"https://t.me/{bot_name()}?start=w{aid}"}]]
+    if ad.get("coarse"):
+        rows.append([{"text": "🗺 Xaritada / На карте", "callback_data": f"map:{aid}"}])
+    markup = {"inline_keyboard": rows}
     r = api("sendMessage", chat_id=CHANNEL, text=post_text(ad), parse_mode="HTML", disable_web_page_preview=True, reply_markup=markup)
     if r:
         ad["post"] = r["message_id"]
@@ -395,9 +398,41 @@ def other(conv, uid):
     return conv["b"] if conv["a"] == str(uid) else conv["a"]
 
 
+def show_map(cq, aid):
+    uid = cq["from"]["id"]
+    ad = S["ads"].get(aid)
+    if not ad or not ad.get("coarse") or str(uid) in S["banned"]:
+        return api("answerCallbackQuery", callback_query_id=cq["id"], text="—")
+    u = user(uid)
+    ru = u.get("lang") == "ru"
+    mine = S["ads"].get(str(u.get("ad"))) if u.get("ad") is not None else None
+    my = (mine or {}).get("coarse")
+    lat, lng = ad["coarse"]
+    r = api("sendLocation", chat_id=uid, latitude=lat, longitude=lng, horizontal_accuracy=1500)
+    if not r:
+        return api("answerCallbackQuery", callback_query_id=cq["id"], show_alert=True,
+                   text="Avval botni oching va /start bosing. / Сначала откройте бота и нажмите /start.")
+    api("answerCallbackQuery", callback_query_id=cq["id"], text="🗺 ✔")
+    if my:
+        km = dist_km(my, ad["coarse"])
+        if km <= 3.5:
+            d = "рядом (до 3 км)" if ru else "yaqin (3 km ichida)"
+        else:
+            step = 5 if km < 100 else 10
+            n = int(round(km / step) * step)
+            d = f"≈ {n} км от вас" if ru else f"sizdan ≈ {n} km"
+    else:
+        d = "Чтобы увидеть расстояние до вас, отправьте свою анкету с геолокацией." if ru else "Sizdan masofani ko'rish uchun anketangizni joylashuv bilan yuboring."
+    note = ("⭕ Круг на карте — примерная зона (радиус ~1,5 км). Точное место неизвестно никому.\n" if ru else
+            "⭕ Xaritadagi doira — taxminiy hudud (~1,5 km). Aniq joy hech kimga ma'lum emas.\n")
+    api("sendMessage", chat_id=uid, text=note + d)
+
+
 def on_callback(cq):
     uid = cq["from"]["id"]
     data = cq.get("data", "")
+    if data.startswith("map:"):
+        return show_map(cq, data[4:])
     api("answerCallbackQuery", callback_query_id=cq["id"])
     u = user(uid)
     if data.startswith("lang:"):
