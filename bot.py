@@ -437,7 +437,7 @@ def send_welcome(uid):
                "💬 Общение анонимно через бота: фото, видео, блокировка\n"
                "📍 Геолокация по желанию, только примерно (до 1 км)\n\n"
                "👇 Нажмите кнопку, чтобы начать")
-        btns = [[{"text": "📝 Подать анкету", "callback_data": "redo"}],
+        btns = [[{"text": "📝 Подать анкету", "url": f"https://t.me/{bot_name()}?start=new"}],
                 [{"text": "📢 Наш канал", "url": CHANNEL_LINK}]]
         menu_txt = "👇 Меню"
     else:
@@ -447,11 +447,11 @@ def send_welcome(uid):
                "💬 Bot orqali anonim yozishma: foto, video, bloklash\n"
                "📍 Joylashuv ixtiyoriy, faqat taxminan (1 km gacha)\n\n"
                "👇 Boshlash uchun tugmani bosing")
-        btns = [[{"text": "📝 Anketa berish", "callback_data": "redo"}],
+        btns = [[{"text": "📝 Anketa berish", "url": f"https://t.me/{bot_name()}?start=new"}],
                 [{"text": "📢 Kanalimiz", "url": CHANNEL_LINK}]]
         menu_txt = "👇 Menyu"
-    if not CHANNEL_LINK:
-        btns = btns[:1]
+    link = CHANNEL_LINK or "https://t.me/tanishuv_chennel"
+    btns[1][0]["url"] = link
     markup = {"inline_keyboard": btns}
     h = hashlib.md5(open(WELCOME_IMG, "rb").read()).hexdigest() if os.path.exists(WELCOME_IMG) else ""
     if S.get("welcome_h") != h:
@@ -531,6 +531,8 @@ def on_callback(cq):
     if data.startswith("lang:"):
         u["lang"] = data[5:]
         pend, u["pending"] = u.get("pending"), None
+        if pend == "new":
+            return start_form(uid)
         send_welcome(uid)
         if pend and str(pend).startswith("m"):
             send_map(uid, str(pend)[1:])
@@ -641,6 +643,11 @@ def on_message(m):
         u["step"], u["conv"] = None, None
         aid = payload[1:] if payload[:1] in ("w", "m") and payload[1:].isdigit() else None
         want_map = payload.startswith("m")
+        if payload == "new":
+            if not u.get("lang"):
+                u["pending"] = "new"
+                return lang_prompt(uid)
+            return start_form(uid)
         if not u.get("lang"):
             u["pending"] = ("m" if want_map else "") + aid if aid else None
             return lang_prompt(uid)
